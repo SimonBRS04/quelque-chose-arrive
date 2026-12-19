@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#000000">
+<title>Quelque chose arrive</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23000'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2350ffd2' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='15' fill='%23000'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@200;300&family=Space+Grotesk:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #50ffd2;
+    --accent-dim: rgba(80, 255, 210, .55);
+    --text: #dffcf3;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; background: #000; overflow: hidden; }
+  body {
+    color: var(--text);
+    font-family: "Space Grotesk", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* Halo diffus derrière le trou noir */
+  .halo {
+    position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(circle at 50% 50%, rgba(40, 255, 190, .10) 0, rgba(20, 120, 140, .06) 35vmin, transparent 70vmin);
+    animation: breathe 9s ease-in-out infinite;
+  }
+
+  /* Grille scientifique */
+  .grid {
+    position: fixed; inset: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(120, 255, 220, .045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(120, 255, 220, .045) 1px, transparent 1px);
+    background-size: 64px 64px;
+    background-position: center center;
+    -webkit-mask-image: radial-gradient(circle at center, transparent 30vmin, #000 55vmin, transparent 95vmin);
+            mask-image: radial-gradient(circle at center, transparent 30vmin, #000 55vmin, transparent 95vmin);
+  }
+
+  /* Repères d'angle */
+  .corner { position: fixed; width: 28px; height: 28px; border: 1px solid var(--accent-dim); opacity: .5; pointer-events: none; }
+  .corner.tl { top: 22px; left: 22px; border-right: 0; border-bottom: 0; }
+  .corner.tr { top: 22px; right: 22px; border-left: 0; border-bottom: 0; }
+  .corner.bl { bottom: 22px; left: 22px; border-right: 0; border-top: 0; }
+  .corner.br { bottom: 22px; right: 22px; border-left: 0; border-top: 0; }
+
+  .vignette {
+    position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(circle at center, transparent 55%, rgba(0, 0, 0, .85) 100%);
+  }
+
+  /* Contenu central */
+  main {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+  }
+  .scene { display: none; flex-direction: column; align-items: center; animation: appear 2.4s ease both; }
+  .scene.active { display: flex; }
+
+  .title {
+    font-weight: 300;
+    font-size: clamp(13px, 3.1vmin, 30px);
+    letter-spacing: .55em;
+    margin-right: -.55em; /* compense l'espacement final pour un centrage exact */
+    text-transform: uppercase;
+    color: var(--text);
+    text-shadow: 0 0 18px rgba(80, 255, 210, .45);
+    animation: flicker 7s infinite;
+  }
+
+  .countdown {
+    display: flex; align-items: flex-start; justify-content: center;
+    gap: clamp(8px, 2.2vmin, 24px);
+    margin-top: clamp(18px, 4vmin, 40px);
+  }
+  .unit { display: flex; flex-direction: column; align-items: center; }
+  .value {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-weight: 200;
+    font-size: clamp(34px, 8.6vmin, 86px);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    text-shadow: 0 0 14px rgba(80, 255, 210, .7), 0 0 42px rgba(80, 255, 210, .3);
+  }
+  .sep {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-weight: 200;
+    font-size: clamp(28px, 6.5vmin, 64px);
+    line-height: 1.15;
+    color: var(--accent-dim);
+    animation: blink 2s steps(1) infinite;
+  }
+  .label {
+    margin-top: clamp(8px, 1.6vmin, 14px);
+    font-size: clamp(8px, 1.25vmin, 11px);
+    letter-spacing: .4em;
+    margin-right: -.4em;
+    text-transform: uppercase;
+    color: rgba(223, 252, 243, .45);
+  }
+
+  .msg-title {
+    font-weight: 300;
+    font-size: clamp(16px, 4vmin, 40px);
+    letter-spacing: .38em;
+    margin-right: -.38em;
+    text-transform: uppercase;
+    color: var(--accent);
+    text-shadow: 0 0 16px rgba(80, 255, 210, .8), 0 0 50px rgba(80, 255, 210, .35);
+    animation: pulse 3.2s ease-in-out infinite;
+  }
+  .msg-line {
+    margin-top: clamp(16px, 3.4vmin, 32px);
+    font-weight: 300;
+    font-size: clamp(13px, 2.5vmin, 24px);
+    letter-spacing: .12em;
+    color: var(--text);
+    text-shadow: 0 0 12px rgba(80, 255, 210, .35);
+  }
+  .msg-line .dots { animation: dots 2.4s ease-in-out infinite; }
+
+  @keyframes appear  { from { opacity: 0; filter: blur(8px); } to { opacity: 1; filter: blur(0); } }
+  @keyframes breathe { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+  @keyframes blink   { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+  @keyframes pulse   { 0%, 100% { opacity: 1; } 50% { opacity: .7; } }
+  @keyframes dots    { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+  @keyframes flicker {
+    0%, 92%, 100% { opacity: 1; }
+    93% { opacity: .35; } 94% { opacity: 1; } 96% { opacity: .55; } 97% { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+  <canvas id="stars"></canvas>
+  <div class="halo"></div>
+  <canvas id="hole"></canvas>
+  <div class="grid"></div>
+  <div class="vignette"></div>
+  <div class="corner tl"></div><div class="corner tr"></div>
+  <div class="corner bl"></div><div class="corner br"></div>
+
+  <main>
+    <section class="scene" id="scene-count">
+      <h1 class="title">Quelque chose arrive</h1>
+      <div class="countdown">
+        <div class="unit"><span class="value" id="d">00</span><span class="label">Jours</span></div>
+        <span class="sep">:</span>
+        <div class="unit"><span class="value" id="h">00</span><span class="label">Heures</span></div>
+        <span class="sep">:</span>
+        <div class="unit"><span class="value" id="m">00</span><span class="label">Min</span></div>
+        <span class="sep">:</span>
+        <div class="unit"><span class="value" id="s">00</span><span class="label">Sec</span></div>
+      </div>
+    </section>
+
+    <section class="scene" id="scene-msg">
+      <h1 class="msg-title">Le signal a été reçu</h1>
+      <p class="msg-line">Quelque chose t'attend<span class="dots">…</span> dehors.</p>
+    </section>
+  </main>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ------------------------------------------------------------------
+   * Calendrier
+   * Première échéance : 27/01/2027 à minuit (Paris).
+   * Ensuite : le 28 de chaque mois à minuit (Paris), sans fin.
+   * À chaque échéance, le message reste affiché 24 h, puis le décompte
+   * repart vers l'échéance suivante.
+   * ------------------------------------------------------------------ */
+  const FIRST = { y: 2027, m: 1, d: 27 };
+  const MONTHLY_DAY = 28;
+  const MESSAGE_MS = 24 * 3600 * 1000;
+
+  const parisParts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Paris', day: 'numeric', hour: 'numeric', hourCycle: 'h23'
+  });
+
+  // Instant UTC correspondant à minuit, heure de Paris (gère heure d'été/hiver).
+  function parisMidnight(y, m, d) {
+    for (const offset of [1, 2]) {
+      const t = Date.UTC(y, m - 1, d, -offset);
+      const parts = Object.fromEntries(parisParts.formatToParts(new Date(t)).map(p => [p.type, p.value]));
+      if (+parts.hour === 0 && +parts.day === d) return t;
+    }
+    return Date.UTC(y, m - 1, d, -1);
+  }
+
+  function deadline(k) {
+    if (k === 0) return parisMidnight(FIRST.y, FIRST.m, FIRST.d);
+    const index = FIRST.m + k - 1; // février 2027 pour k = 1
+    return parisMidnight(FIRST.y + Math.floor(index / 12), (index % 12) + 1, MONTHLY_DAY);
+  }
+
+  function phaseAt(now) {
+    for (let k = 0; ; k++) {
+      const t = deadline(k);
+      if (now < t) return { mode: 'count', end: t };
+      if (now < t + MESSAGE_MS) return { mode: 'msg', end: t + MESSAGE_MS };
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Heure de référence
+   * L'heure est recalée sur celle du serveur pour ne pas dépendre d'une
+   * horloge d'appareil déréglée. ?t=2027-01-27T10:00 permet de simuler
+   * une date pour vérifier l'affichage.
+   * ------------------------------------------------------------------ */
+  let clockOffset = 0;
+  const simulated = new URLSearchParams(location.search).get('t');
+  if (simulated && !isNaN(Date.parse(simulated))) {
+    clockOffset = Date.parse(simulated) - Date.now();
+  } else if (location.protocol.startsWith('http')) {
+    const t0 = Date.now();
+    fetch(location.href.split('#')[0], { method: 'HEAD', cache: 'no-store' })
+      .then(r => {
+        const server = Date.parse(r.headers.get('date'));
+        if (isNaN(server)) return;
+        const offset = server - (t0 + Date.now()) / 2;
+        if (Math.abs(offset) > 2000) clockOffset = offset;
+      })
+      .catch(() => {});
+  }
+  const now = () => Date.now() + clockOffset;
+
+  /* ------------------------------------------------------------------
+   * Affichage
+   * ------------------------------------------------------------------ */
+  const el = id => document.getElementById(id);
+  const scenes = { count: el('scene-count'), msg: el('scene-msg') };
+  const fields = { d: el('d'), h: el('h'), m: el('m'), s: el('s') };
+  const pad = n => String(n).padStart(2, '0');
+  let currentMode = null;
+
+  function setText(node, text) { if (node.textContent !== text) node.textContent = text; }
+
+  function tick() {
+    const phase = phaseAt(now());
+
+    if (phase.mode !== currentMode) {
+      currentMode = phase.mode;
+      for (const key in scenes) scenes[key].classList.toggle('active', key === currentMode);
+      hole.excited = currentMode === 'msg';
+    }
+
+    if (phase.mode === 'count') {
+      const total = Math.max(0, Math.floor((phase.end - now()) / 1000));
+      setText(fields.d, pad(Math.floor(total / 86400)));
+      setText(fields.h, pad(Math.floor(total / 3600) % 24));
+      setText(fields.m, pad(Math.floor(total / 60) % 60));
+      setText(fields.s, pad(total % 60));
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Fond étoilé
+   * ------------------------------------------------------------------ */
+  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+  const starCanvas = el('stars');
+  const sctx = starCanvas.getContext('2d');
+  let stars = [];
+
+  function buildStars(w, h) {
+    const count = Math.round((w * h) / 3500);
+    stars = Array.from({ length: count }, () => ({
+      x: Math.random() * w, y: Math.random() * h,
+      r: Math.random() * 1.1 + .2,
+      base: Math.random() * .6 + .15,
+      phase: Math.random() * Math.PI * 2,
+      speed: Math.random() * .8 + .2
+    }));
+  }
+
+  function drawStars(t) {
+    sctx.clearRect(0, 0, starCanvas.width, starCanvas.height);
+    for (const s of stars) {
+      const a = s.base * (.6 + .4 * Math.sin(t * .001 * s.speed + s.phase));
+      sctx.fillStyle = `rgba(200, 255, 240, ${a})`;
+      sctx.beginPath();
+      sctx.arc(s.x * DPR, s.y * DPR, s.r * DPR, 0, Math.PI * 2);
+      sctx.fill();
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Trou noir : disque d'accrétion de particules en spirale
+   * ------------------------------------------------------------------ */
+  const holeCanvas = el('hole');
+  const ctx = holeCanvas.getContext('2d');
+  const hole = { cx: 0, cy: 0, R: 0, particles: [], excited: false, energy: 0 };
+
+  function spawn(p, outer) {
+    const R = hole.R;
+    p.a = Math.random() * Math.PI * 2;
+    p.r = outer ? R * (1.9 + Math.random() * .9) : R * (1.02 + 1.7 * Math.pow(Math.random(), 1.8));
+    p.hue = 155 + Math.random() * 40;
+    p.light = 55 + Math.random() * 25;
+    p.w = .6 + Math.random() * 1.2;
+    return p;
+  }
+
+  function buildHole(w, h) {
+    hole.cx = w / 2;
+    hole.cy = h / 2;
+    hole.R = Math.min(w, h) * .41;
+    const count = Math.round(Math.min(2200, Math.max(700, (w * h) / 600)));
+    hole.particles = Array.from({ length: count }, () => spawn({}, false));
+  }
+
+  function drawHole(dt, t) {
+    const { cx, cy, R } = hole;
+    const target = hole.excited ? 1 : 0;
+    hole.energy += (target - hole.energy) * Math.min(1, dt * .0008);
+    const speed = 1 + hole.energy * 1.4;
+
+    // Traînées : on estompe l'image précédente plutôt que de l'effacer
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = 'rgba(0, 0, 0, .16)';
+    ctx.fillRect(0, 0, holeCanvas.width, holeCanvas.height);
+
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    const step = dt / 16.67;
+
+    for (const p of hole.particles) {
+      const ratio = R / p.r;
+      const x0 = cx + Math.cos(p.a) * p.r;
+      const y0 = cy + Math.sin(p.a) * p.r;
+
+      p.a += .0105 * Math.pow(ratio, 1.5) * step * speed;
+      p.r -= R * .00055 * ratio * ratio * step * speed;
+      if (p.r < R * .99) { spawn(p, true); continue; }
+
+      const x1 = cx + Math.cos(p.a) * p.r;
+      const y1 = cy + Math.sin(p.a) * p.r;
+      const alpha = Math.min(1, .08 + .92 * Math.pow(ratio, 3.2)) * (.85 + hole.energy * .15);
+
+      ctx.strokeStyle = `hsla(${p.hue}, 100%, ${p.light + hole.energy * 10}%, ${alpha})`;
+      ctx.lineWidth = p.w * DPR * (.6 + ratio * .8);
+      ctx.beginPath();
+      ctx.moveTo(x0 * DPR, y0 * DPR);
+      ctx.lineTo(x1 * DPR, y1 * DPR);
+      ctx.stroke();
+    }
+
+    // Horizon des événements : cœur noir qui respire lentement
+    ctx.globalCompositeOperation = 'source-over';
+    const pulse = 1 + Math.sin(t * .0007) * .012 + hole.energy * Math.sin(t * .004) * .01;
+    const core = R * pulse;
+    const g = ctx.createRadialGradient(cx * DPR, cy * DPR, 0, cx * DPR, cy * DPR, core * 1.07 * DPR);
+    g.addColorStop(0, 'rgba(0, 0, 0, 1)');
+    g.addColorStop(.93, 'rgba(0, 0, 0, 1)');
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx * DPR, cy * DPR, core * 1.07 * DPR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Anneau de photons
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.shadowBlur = 24 * DPR;
+    ctx.shadowColor = 'rgba(80, 255, 210, .9)';
+    ctx.strokeStyle = `rgba(170, 255, 230, ${.35 + .15 * Math.sin(t * .0011) + hole.energy * .3})`;
+    ctx.lineWidth = 1.2 * DPR;
+    ctx.beginPath();
+    ctx.arc(cx * DPR, cy * DPR, core * 1.003 * DPR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  /* ------------------------------------------------------------------
+   * Boucle
+   * ------------------------------------------------------------------ */
+  function resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    for (const c of [starCanvas, holeCanvas]) {
+      c.width = Math.round(w * DPR);
+      c.height = Math.round(h * DPR);
+    }
+    buildStars(w, h);
+    buildHole(w, h);
+  }
+
+  let last = performance.now();
+  function frame(t) {
+    const dt = Math.min(64, t - last);
+    last = t;
+    drawStars(t);
+    drawHole(dt, t);
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+  tick();
+  setInterval(tick, 200);
+  document.addEventListener('visibilitychange', tick);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
